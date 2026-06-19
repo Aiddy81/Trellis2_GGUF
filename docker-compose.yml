@@ -1,0 +1,81 @@
+services:
+  comfyui-trellis:
+    build: .
+    container_name: comfyui_trellis2_gguf
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - HF_HUB_ENABLE_HF_TRANSFER=1
+      - COMFYUI_ENABLE_BLACKWELL_PATCH=1
+      - COMFYUI_SPARSE_CONV_BACKEND=flex_gemm
+      - COMFYUI_RUN_GGUF_INSTALLER=1
+      - COMFYUI_ENABLE_OPTIONAL_ADDONS=1
+      - COMFYUI_ADDON_SAM3=1
+      - COMFYUI_ADDON_SEGVIGEN=1
+      - COMFYUI_ADDON_FAITHC=1
+      - COMFYUI_ADDON_PULSE_MESHAUDIT=1
+      - COMFYUI_ADDON_HYMOTION=1
+      - COMFYUI_ADDON_ULTRASHAPE=1
+      - COMFYUI_ADDON_MEMORY_CLEANUP=1
+      - COMFYUI_ADDON_GEOMETRYPACK=1
+      - COMFYUI_ADDON_RMBG=1
+      - COMFYUI_ADDON_AGSOFT=1
+      - COMFYUI_ADDON_CG_USE_EVERYWHERE=1
+      - COMFYUI_ADDON_COMFY_CUP=1
+      - COMFYUI_ADDON_COMFY_MTB=1
+      - COMFYUI_ADDON_ESSENTIALS=1
+      - COMFYUI_ADDON_ALLOR=1
+      - COMFYUI_ADDON_KJNODES=1
+      - COMFYUI_ADDON_UNLOAD_MODEL=1
+      - COMFYUI_ADDON_RGTHREE=1
+      - COMFYUI_ADDON_WAS_SUITE=1
+      - COMFYUI_ADDON_MAKE_IT_ANIMATABLE=0
+      - COMFYUI_RUN_SEGVIGEN_INSTALLER=1
+      - COMFYUI_AUTO_UPDATE_OPTIONAL_REPOS=0
+      - COMFYUI_FORCE_ADDON_REINSTALL=0
+      - COMFYUI_AUTO_DISABLE_FAILED_ADDONS=1
+      - COMFYUI_ALLOW_ADDON_PIN_OVERRIDES=0
+      - COMFYUI_PROTECTED_PINS=torch,torchvision,torchaudio,numpy,transformers,onnxruntime,onnxruntime-gpu,huggingface-hub,huggingface_hub,triton,flash-attn,flash_attn
+    ports:
+      - "9188:8188"
+    volumes:
+      # Persistent ComfyUI settings/state
+      - ./storage:/root/ComfyUI/storage
+      # Keep preflight launcher synced from workspace to avoid stale image copies
+      - ./scripts/preflight_launch.py:/root/ComfyUI/scripts/preflight_launch.py
+      # Optional host override for custom nodes. If empty, preflight clones
+      # required Trellis repos automatically at startup.
+      - ./custom_nodes:/root/ComfyUI/custom_nodes
+      # Trellis2 GGUF model files — maps to /models/Trellis2 to match the
+      # model downloader script output structure (pipeline.json, refiner/, shape/, etc.)
+      - "[PATH_TO_MODELS/trellis_gguf]:/root/ComfyUI/models/Trellis2"
+      # Optional addon model folders (host-local; downloader writes here)
+      - "[PATH_TO_MODELS/sam3]:/root/ComfyUI/models/sam3"
+      - "[PATH_TO_MODELS/SegviGen]:/root/ComfyUI/models/SegviGen"
+      - "[PATH_TO_MODELS/FaithC]:/root/ComfyUI/models/FaithC"
+      - "[PATH_TO_MODELS/hymotion]:/root/ComfyUI/models/hymotion"
+      - "[PATH_TO_MODELS/ultrashape]:/root/ComfyUI/models/ultrashape"
+      - "[PATH_TO_MODELS/make_it_animatable]:/root/ComfyUI/models/make_it_animatable"
+      - "[PATH_TO_MODELS/text_encoders]:/root/ComfyUI/models/text_encoders"
+      # Input folder — place host GLBs here for Trellis2LoadMesh filename-based loading
+      - "[PATH_TO_MODELS/input]:/root/ComfyUI/input"
+      # Output folder — your generated GLBs and meshes land here
+      - "[PATH_TO_MODELS/output]:/root/ComfyUI/output"
+      # DINOv3 folder used by Trellis pre-process steps
+      - "[PATH_TO_MODELS/facebook]:/root/ComfyUI/models/facebook"
+      # user workflows
+      - "[PATH_TO_MODELS/workflows]:/root/ComfyUI/user/default/workflows"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8188/ > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped

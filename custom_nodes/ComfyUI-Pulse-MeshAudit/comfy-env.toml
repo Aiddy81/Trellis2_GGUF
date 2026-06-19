@@ -1,0 +1,2 @@
+[apt]
+packages = ["libvulkan1", "vulkan-tools"]
